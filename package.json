@@ -1,0 +1,32 @@
+{
+  "name": "sessionlock",
+  "version": "1.0.0",
+  "description": "Music industry attestation and provenance platform — track who did what and when in a virtual multi-user studio.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node test/run.js"
+  },
+  "keywords": [
+    "music",
+    "attestation",
+    "provenance",
+    "studio",
+    "blockchain-free",
+    "music-rights"
+  ],
+  "author": "SessionLock Contributors",
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.0.1",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "uuid": "^14.0.1"
+  },
+  "allowScripts": {
+    "better-sqlite3@13.0.1": true
+  }
+}
