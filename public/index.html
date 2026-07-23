@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SessionLock — Music Provenance Platform</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0d0d0f;
+      --surface: #18181c;
+      --border: #2a2a32;
+      --accent: #7c3aed;
+      --accent-light: #a78bfa;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --radius: 10px;
+    }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; height: 60px; position: sticky; top: 0; z-index: 100; }
+    header h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.5px; }
+    header h1 span { color: var(--accent-light); }
+    #auth-status { font-size: 0.85rem; color: var(--muted); display: flex; align-items: center; gap: 0.75rem; }
+    #auth-status button { background: none; border: 1px solid var(--border); color: var(--muted); padding: 0.3rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.8rem; }
+    #auth-status button:hover { border-color: var(--accent); color: var(--accent-light); }
+
+    main { max-width: 960px; margin: 2rem auto; padding: 0 1.5rem; }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; }
+    .tab-btn { padding: 0.6rem 1.2rem; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.9rem; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all 0.15s; }
+    .tab-btn.active { color: var(--accent-light); border-bottom-color: var(--accent); }
+    .tab-btn:hover:not(.active) { color: var(--text); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Cards */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1rem; }
+    .card h3 { margin-bottom: 1rem; font-size: 1rem; color: var(--accent-light); }
+
+    /* Forms */
+    .form-grid { display: grid; gap: 0.75rem; }
+    label { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom: 0.25rem; }
+    input, select, textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.55rem 0.75rem; border-radius: 6px; font-size: 0.9rem; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 80px; }
+    .btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 1.2rem; border: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: opacity 0.15s; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-outline { background: none; border: 1px solid var(--border); color: var(--text); }
+    .btn:hover { opacity: 0.85; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Badges */
+    .badge { display: inline-block; padding: 0.2rem 0.5rem; border-radius: 999px; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .badge-accent { background: #3b1e8c; color: var(--accent-light); }
+    .badge-success { background: #14532d; color: var(--success); }
+    .badge-danger { background: #450a0a; color: var(--danger); }
+
+    /* Contribution list */
+    .contribution-item { border-left: 3px solid var(--accent); padding: 0.75rem 1rem; background: var(--bg); border-radius: 0 6px 6px 0; margin-bottom: 0.5rem; }
+    .contribution-item .meta { font-size: 0.75rem; color: var(--muted); margin-top: 0.3rem; display: flex; gap: 1rem; flex-wrap: wrap; }
+    .contribution-item .hash { font-family: monospace; font-size: 0.7rem; color: var(--accent-light); word-break: break-all; margin-top: 0.3rem; }
+
+    /* Verify panel */
+    .verify-result { padding: 1rem; border-radius: var(--radius); margin-top: 1rem; }
+    .verify-result.valid { background: #14532d22; border: 1px solid var(--success); }
+    .verify-result.invalid { background: #450a0a22; border: 1px solid var(--danger); }
+
+    /* Alerts */
+    .alert { padding: 0.75rem 1rem; border-radius: 6px; font-size: 0.85rem; margin-bottom: 1rem; }
+    .alert-error { background: #450a0a; border: 1px solid var(--danger); color: #fca5a5; }
+    .alert-success { background: #14532d; border: 1px solid var(--success); color: #86efac; }
+
+    /* Chain view */
+    .chain-node { position: relative; padding-left: 2rem; margin-bottom: 0.5rem; }
+    .chain-node::before { content: ''; position: absolute; left: 0.7rem; top: 0; bottom: -8px; width: 2px; background: var(--border); }
+    .chain-node:last-child::before { display: none; }
+    .chain-dot { position: absolute; left: 0.25rem; top: 0.4rem; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 600px) { .two-col { grid-template-columns: 1fr; } }
+
+    #loading { text-align: center; padding: 2rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Session<span>Lock</span> 🎚️</h1>
+  <div id="auth-status">
+    <span id="user-label">Not logged in</span>
+    <button id="logout-btn" style="display:none" onclick="logout()">Log out</button>
+  </div>
+</header>
+
+<main>
+  <div id="auth-section">
+    <div class="two-col">
+      <!-- Login -->
+      <div class="card">
+        <h3>Log In</h3>
+        <div class="form-grid">
+          <div><label>Username</label><input id="login-username" type="text" placeholder="your_username" /></div>
+          <div><label>Password</label><input id="login-password" type="password" placeholder="••••••••" /></div>
+          <div id="login-error"></div>
+          <button class="btn btn-primary" onclick="login()">Log In</button>
+        </div>
+      </div>
+      <!-- Register -->
+      <div class="card">
+        <h3>Register</h3>
+        <div class="form-grid">
+          <div><label>Username</label><input id="reg-username" type="text" placeholder="your_username" /></div>
+          <div><label>Display Name</label><input id="reg-display" type="text" placeholder="Full Name" /></div>
+          <div><label>Email (optional)</label><input id="reg-email" type="email" placeholder="you@example.com" /></div>
+          <div>
+            <label>Role</label>
+            <select id="reg-role">
+              <option value="artist">Artist</option>
+              <option value="producer">Producer</option>
+              <option value="songwriter">Songwriter</option>
+              <option value="engineer">Engineer</option>
+              <option value="mixer">Mixer</option>
+              <option value="master_engineer">Mastering Engineer</option>
+              <option value="session_musician">Session Musician</option>
+              <option value="manager">Manager</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div><label>Password</label><input id="reg-password" type="password" placeholder="••••••••" /></div>
+          <div id="reg-error"></div>
+          <button class="btn btn-primary" onclick="register()">Register</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-section" style="display:none">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('projects', this)">Projects</button>
+      <button class="tab-btn" onclick="showTab('session', this)">Session</button>
+      <button class="tab-btn" onclick="showTab('provenance', this)">Provenance</button>
+      <button class="tab-btn" onclick="showTab('verify', this)">Verify Hash</button>
+    </div>
+
+    <!-- PROJECTS TAB -->
+    <div id="tab-projects" class="tab-panel active">
+      <div class="two-col">
+        <div class="card">
+          <h3>New Project</h3>
+          <div class="form-grid">
+            <div><label>Title</label><input id="proj-title" type="text" placeholder="My Album" /></div>
+            <div><label>Description</label><textarea id="proj-desc" placeholder="About this project…"></textarea></div>
+            <div><label>Genre</label><input id="proj-genre" type="text" placeholder="Hip-Hop, Jazz, …" /></div>
+            <div id="proj-error"></div>
+            <button class="btn btn-primary" onclick="createProject()">Create Project</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>My Projects</h3>
+          <button class="btn btn-outline" style="margin-bottom:1rem" onclick="loadProjects()">Refresh</button>
+          <div id="projects-list"><p style="color:var(--muted);font-size:0.85rem">Click Refresh to load projects.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SESSION TAB -->
+    <div id="tab-session" class="tab-panel">
+      <div class="card">
+        <h3>Open / Continue a Session</h3>
+        <div class="form-grid">
+          <div><label>Project ID</label><input id="sess-project-id" type="number" placeholder="1" /></div>
+          <div><label>Session Title</label><input id="sess-title" type="text" placeholder="Tracking Day 1" /></div>
+          <div><label>Description</label><input id="sess-desc" type="text" placeholder="optional" /></div>
+          <div id="sess-error"></div>
+          <button class="btn btn-primary" onclick="createSession()">Start New Session</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Log Contribution</h3>
+        <div class="form-grid">
+          <div><label>Session ID</label><input id="contrib-session-id" type="number" placeholder="1" /></div>
+          <div>
+            <label>Contribution Type</label>
+            <select id="contrib-type">
+              <option value="lyrics">Lyrics</option>
+              <option value="melody">Melody</option>
+              <option value="harmony">Harmony</option>
+              <option value="chord_progression">Chord Progression</option>
+              <option value="arrangement">Arrangement</option>
+              <option value="production">Production</option>
+              <option value="beat">Beat</option>
+              <option value="bass">Bass</option>
+              <option value="guitar">Guitar</option>
+              <option value="keyboards">Keyboards</option>
+              <option value="strings">Strings</option>
+              <option value="brass">Brass</option>
+              <option value="percussion">Percussion</option>
+              <option value="vocals">Vocals</option>
+              <option value="backing_vocals">Backing Vocals</option>
+              <option value="mixing">Mixing</option>
+              <option value="mastering">Mastering</option>
+              <option value="sound_design">Sound Design</option>
+              <option value="sampling">Sampling</option>
+              <option value="editing">Editing</option>
+              <option value="composition">Composition</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div><label>Description</label><textarea id="contrib-desc" placeholder="Wrote the verse 1 hook, BPM 90…"></textarea></div>
+          <div id="contrib-error"></div>
+          <button class="btn btn-primary" onclick="logContribution()">Record Contribution</button>
+        </div>
+      </div>
+      <div class="card" id="session-chain-card" style="display:none">
+        <h3>Session Chain <span id="chain-valid-badge"></span></h3>
+        <div id="session-chain"></div>
+        <button class="btn btn-outline" style="margin-top:1rem" onclick="loadSessionChain()">Refresh Chain</button>
+      </div>
+    </div>
+
+    <!-- PROVENANCE TAB -->
+    <div id="tab-provenance" class="tab-panel">
+      <div class="card">
+        <h3>Full Project Provenance</h3>
+        <div class="form-grid">
+          <div><label>Project ID</label><input id="prov-project-id" type="number" placeholder="1" /></div>
+          <div id="prov-error"></div>
+          <button class="btn btn-primary" onclick="loadProvenance()">Load Provenance</button>
+        </div>
+      </div>
+      <div id="provenance-output"></div>
+    </div>
+
+    <!-- VERIFY TAB -->
+    <div id="tab-verify" class="tab-panel">
+      <div class="card">
+        <h3>Verify Attestation Hash</h3>
+        <p style="font-size:0.85rem;color:var(--muted);margin-bottom:1rem">Enter any attestation hash to verify it is genuine and unchanged.</p>
+        <div class="form-grid">
+          <div><label>Attestation Hash (SHA-256)</label><input id="verify-hash" type="text" placeholder="a3f1c2…" style="font-family:monospace" /></div>
+          <button class="btn btn-primary" onclick="verifyHash()">Verify</button>
+        </div>
+        <div id="verify-result"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+  let token = localStorage.getItem('sl_token');
+  let currentSessionId = null;
+
+  function api(path, opts = {}) {
+    return fetch('/api' + path, {
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      ...opts,
+    }).then(r => r.json());
+  }
+
+  function showAlert(elId, msg, type = 'error') {
+    const el = document.getElementById(elId);
+    el.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+  }
+  function clearAlert(elId) { document.getElementById(elId).innerHTML = ''; }
+
+  function updateAuthUI() {
+    if (token) {
+      api('/users/me').then(u => {
+        document.getElementById('user-label').textContent = `${u.display_name} (${u.role})`;
+        document.getElementById('logout-btn').style.display = 'inline-block';
+        document.getElementById('auth-section').style.display = 'none';
+        document.getElementById('app-section').style.display = 'block';
+        loadProjects();
+      });
+    }
+  }
+
+  function logout() {
+    token = null;
+    localStorage.removeItem('sl_token');
+    document.getElementById('user-label').textContent = 'Not logged in';
+    document.getElementById('logout-btn').style.display = 'none';
+    document.getElementById('auth-section').style.display = 'block';
+    document.getElementById('app-section').style.display = 'none';
+  }
+
+  async function login() {
+    clearAlert('login-error');
+    const res = await api('/users/login', { method: 'POST', body: JSON.stringify({ username: document.getElementById('login-username').value, password: document.getElementById('login-password').value }) });
+    if (res.error) return showAlert('login-error', res.error);
+    token = res.token;
+    localStorage.setItem('sl_token', token);
+    updateAuthUI();
+  }
+
+  async function register() {
+    clearAlert('reg-error');
+    const res = await api('/users/register', { method: 'POST', body: JSON.stringify({ username: document.getElementById('reg-username').value, display_name: document.getElementById('reg-display').value, email: document.getElementById('reg-email').value, role: document.getElementById('reg-role').value, password: document.getElementById('reg-password').value }) });
+    if (res.error) return showAlert('reg-error', res.error);
+    token = res.token;
+    localStorage.setItem('sl_token', token);
+    updateAuthUI();
+  }
+
+  async function createProject() {
+    clearAlert('proj-error');
+    const res = await api('/projects', { method: 'POST', body: JSON.stringify({ title: document.getElementById('proj-title').value, description: document.getElementById('proj-desc').value, genre: document.getElementById('proj-genre').value }) });
+    if (res.error) return showAlert('proj-error', res.error);
+    showAlert('proj-error', `Project "${res.project.title}" created (ID: ${res.project.id})`, 'success');
+    loadProjects();
+  }
+
+  async function loadProjects() {
+    const res = await api('/projects');
+    const el = document.getElementById('projects-list');
+    if (!res.length) { el.innerHTML = '<p style="color:var(--muted);font-size:0.85rem">No projects yet.</p>'; return; }
+    el.innerHTML = res.map(p => `
+      <div class="contribution-item">
+        <strong>${p.title}</strong> <span class="badge badge-accent">${p.genre || 'genre n/a'}</span>
+        <span class="badge ${p.status === 'active' ? 'badge-success' : 'badge-accent'}">${p.status}</span>
+        <div class="meta"><span>ID: ${p.id}</span><span>Role: ${p.my_role}</span><span>${p.created_at.slice(0,10)}</span></div>
+        ${p.description ? `<p style="font-size:0.8rem;color:var(--muted);margin-top:0.3rem">${p.description}</p>` : ''}
+      </div>
+    `).join('');
+  }
+
+  async function createSession() {
+    clearAlert('sess-error');
+    const projectId = document.getElementById('sess-project-id').value;
+    const res = await api(`/projects/${projectId}/sessions`, { method: 'POST', body: JSON.stringify({ title: document.getElementById('sess-title').value, description: document.getElementById('sess-desc').value }) });
+    if (res.error) return showAlert('sess-error', res.error);
+    showAlert('sess-error', `Session "${res.session.title}" started (ID: ${res.session.id})`, 'success');
+    document.getElementById('contrib-session-id').value = res.session.id;
+    currentSessionId = res.session.id;
+  }
+
+  async function logContribution() {
+    clearAlert('contrib-error');
+    const sessionId = document.getElementById('contrib-session-id').value;
+    const res = await api(`/sessions/${sessionId}/contributions`, { method: 'POST', body: JSON.stringify({ contribution_type: document.getElementById('contrib-type').value, description: document.getElementById('contrib-desc').value }) });
+    if (res.error) return showAlert('contrib-error', res.error);
+    showAlert('contrib-error', `Contribution recorded. Hash: ${res.contribution.attestation_hash.slice(0,16)}…`, 'success');
+    currentSessionId = Number(sessionId);
+    loadSessionChain();
+  }
+
+  async function loadSessionChain() {
+    if (!currentSessionId) {
+      currentSessionId = Number(document.getElementById('contrib-session-id').value);
+    }
+    if (!currentSessionId) return;
+    const res = await api(`/provenance/sessions/${currentSessionId}`);
+    if (res.error) return;
+    document.getElementById('session-chain-card').style.display = 'block';
+    const valid = res.chain_verification.valid;
+    document.getElementById('chain-valid-badge').innerHTML = valid
+      ? '<span class="badge badge-success">✓ Chain Valid</span>'
+      : '<span class="badge badge-danger">✗ Chain Broken</span>';
+    document.getElementById('session-chain').innerHTML = res.contributions.map((c, i) => `
+      <div class="chain-node">
+        <div class="chain-dot"></div>
+        <div class="contribution-item">
+          <strong>${c.contributor_name}</strong> · <span class="badge badge-accent">${c.contribution_type}</span>
+          <p style="margin-top:0.4rem;font-size:0.9rem">${c.description}</p>
+          <div class="meta">
+            <span>${c.timestamp.slice(0,19).replace('T',' ')}</span>
+            <span>${c.attestations.length} witness(es)</span>
+          </div>
+          <div class="hash">att: ${c.attestation_hash}</div>
+        </div>
+      </div>
+    `).join('') || '<p style="color:var(--muted);font-size:0.85rem">No contributions yet.</p>';
+  }
+
+  async function loadProvenance() {
+    clearAlert('prov-error');
+    const projectId = document.getElementById('prov-project-id').value;
+    const res = await api(`/provenance/projects/${projectId}`);
+    if (res.error) return showAlert('prov-error', res.error);
+    const el = document.getElementById('provenance-output');
+    el.innerHTML = `
+      <div class="card">
+        <h3>📋 ${res.project.title} <span class="badge ${res.chain_integrity ? 'badge-success' : 'badge-danger'}">${res.chain_integrity ? '✓ Integrity OK' : '✗ Chain Broken'}</span></h3>
+        <p style="color:var(--muted);font-size:0.85rem;margin-bottom:1rem">${res.total_contributions} contribution(s) across ${res.session_chains.length} session(s)</p>
+        ${res.session_chains.map(sc => `
+          <div style="margin-bottom:1.5rem">
+            <h4 style="color:var(--accent-light);margin-bottom:0.5rem">🎛 ${sc.session.title} <span style="font-size:0.75rem;color:var(--muted)">(${sc.session.started_at.slice(0,10)})</span></h4>
+            ${sc.contributions.map(c => `
+              <div class="contribution-item" style="margin-bottom:0.5rem">
+                <strong>${c.contributor_name}</strong> <span class="badge badge-accent">${c.contribution_type}</span>
+                <p style="margin-top:0.3rem;font-size:0.85rem">${c.description}</p>
+                <div class="hash">att: ${c.attestation_hash}</div>
+              </div>
+            `).join('') || '<p style="color:var(--muted);font-size:0.8rem">No contributions.</p>'}
+          </div>
+        `).join('')}
+      </div>`;
+  }
+
+  async function verifyHash() {
+    const hash = document.getElementById('verify-hash').value.trim();
+    if (!hash) return;
+    const res = await api(`/provenance/verify/${hash}`);
+    const el = document.getElementById('verify-result');
+    if (res.error) {
+      el.innerHTML = `<div class="verify-result invalid"><strong>❌ Not Found</strong><p>${res.error}</p></div>`;
+      return;
+    }
+    el.innerHTML = `
+      <div class="verify-result ${res.valid ? 'valid' : 'invalid'}">
+        <strong>${res.valid ? '✅ Valid — Attestation Verified' : '❌ Invalid — Chain Broken'}</strong>
+        <div style="margin-top:0.75rem;font-size:0.85rem">
+          <div><strong>Contributor:</strong> ${res.contribution.contributor} (@${res.contribution.username})</div>
+          <div><strong>Type:</strong> ${res.contribution.contribution_type}</div>
+          <div><strong>Description:</strong> ${res.contribution.description}</div>
+          <div><strong>Timestamp:</strong> ${res.contribution.timestamp}</div>
+          <div><strong>Project:</strong> ${res.contribution.project} · <strong>Session:</strong> ${res.contribution.session}</div>
+          ${res.witnesses.length ? `<div style="margin-top:0.5rem"><strong>Witnessed by:</strong> ${res.witnesses.map(w => `${w.witness_name} (${w.attestation_type})`).join(', ')}</div>` : ''}
+        </div>
+      </div>`;
+  }
+
+  function showTab(name, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  updateAuthUI();
+</script>
+</body>
+</html>
