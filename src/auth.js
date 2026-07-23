@@ -10,7 +10,7 @@ function signToken(payload) {
 }
 
 /**
- * Express middleware — attaches req.user if a valid ****** is present.
+ * Express middleware — attaches req.user if a valid JWT token is present.
  * Returns 401 if the token is missing or invalid.
  */
 function requireAuth(req, res, next) {
