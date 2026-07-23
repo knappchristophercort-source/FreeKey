@@ -58,7 +58,7 @@ Open **http://localhost:3000** — the full web UI is served there.
 
 ## API Reference
 
-All `/api/*` routes (except health and verify) require an `Authorization` header with a JWT token in the format `Authorization: ******
+All `/api/*` routes (except health and verify) require an `Authorization` header with a JWT token in the format `Authorization: ******`.
 
 ### Auth
 
